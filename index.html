@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="La Pelu Olga">
+<meta name="theme-color" content="#A3224F">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<title>La Pelu Olga</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: peluquería de barrio. Portada con el próximo hueco libre, lista de servicios con precio, reserva en cuatro pasos con horas reales y agenda del dia. */
+:root {
+  --bg: #F4EFF1;
+  --surface: #FCF9FA;
+  --fg: #24171B;
+  --muted: #6B5A60;
+  --line: #DFD2D7;
+  --accent: #A3224F;
+  --accent-fg: #FFFFFF;
+  --sale: #B93A17;
+  --tile: #EBE0E4;
+  --ink-art: #2B3A38;
+  --font-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171013; --surface: #22171C; --fg: #F3E9ED; --muted: #BBA8AF; --line: #3A2B31;
+    --accent: #FF8FB1; --accent-fg: #2A0A16; --sale: #FF8A63; --tile: #2D2025; --ink-art: #0B1413;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171013; --surface: #22171C; --fg: #F3E9ED; --muted: #BBA8AF; --line: #3A2B31;
+  --accent: #FF8FB1; --accent-fg: #2A0A16; --sale: #FF8A63; --tile: #2D2025; --ink-art: #0B1413;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 40; background: var(--bg);
+}
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at 100% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+    radial-gradient(800px 520px at 0% 38%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    radial-gradient(900px 600px at 100% 78%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 4%, transparent));
+  background-repeat: no-repeat;
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -0.015em; }
+p { margin: 0; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); }
+
+.in {
+  max-width: 1180px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.band { padding-block: 56px; }
+
+/* Cabecera */
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.top .in { display: flex; align-items: center; gap: 20px; height: 60px; }
+.brand { font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: -0.03em; text-decoration: none; }
+.brand span { color: var(--accent); }
+.nav { display: flex; gap: 22px; margin-left: auto; font-size: 14px; font-weight: 500; }
+.nav a { text-decoration: none; color: var(--muted); }
+.nav a:hover { color: var(--fg); }
+@media (max-width: 720px) { .nav { display: none; } }
+
+/* Portada */
+.hero { padding-block: 48px 0; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+.hero h1 { font-size: clamp(38px, 6.2vw, 72px); font-weight: 800; letter-spacing: -0.035em; }
+.hero .lead { margin-top: 20px; max-width: 52ch; font-size: 18px; color: var(--muted); }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+  border-radius: 6px; border: 1px solid transparent; font-weight: 600; font-size: 15px; text-decoration: none;
+  background: var(--accent); color: var(--accent-fg);
+}
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--fg); }
+.btn.ghost:hover { background: var(--surface); filter: none; }
+
+.levels { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; min-width: 0; }
+.levels h2 { font-size: 20px; font-weight: 700; }
+.levels .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.sw {
+  position: relative; aspect-ratio: 1 / 1.15; border-radius: 4px; border: 1px solid rgba(0,0,0,.2);
+  display: flex; align-items: flex-end; padding: 6px 8px; font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+  text-align: left;
+}
+.sw[aria-disabled="true"] { opacity: 0.38; cursor: not-allowed; }
+.sw[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sw .dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.sw[aria-disabled="true"] .dot { display: none; }
+.levels .legend { margin-top: 14px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.levels .legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.levels .picked { margin-top: 10px; min-height: 22px; font-family: var(--font-mono); font-size: 13px; }
+.comb {
+  margin-top: 48px; height: 20px;
+  background: repeating-linear-gradient(90deg, var(--fg) 0 2px, transparent 2px 9px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  opacity: 0.55;
+}
+@media (max-width: 860px) { .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+
+/* Catálogo */
+.cat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; }
+.cat-head h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; }
+.cat-head p { color: var(--muted); max-width: 46ch; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; align-items: center; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.field input, .field select {
+  height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; font-size: 15px;
+}
+.field.grow { flex: 1 1 240px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip {
+  min-height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 500;
+}
+.chip:hover { border-color: var(--fg); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.result-line { margin-top: 20px; font-family: var(--font-mono); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.link-btn { background: none; border: 0; padding: 0; text-decoration: underline; color: var(--accent); font-family: var(--font-mono); font-size: 13px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 20px; margin-top: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tile { position: relative; background: var(--tile); aspect-ratio: 4 / 3.2; display: grid; place-items: center; }
+.tile svg { height: 86%; width: auto; max-width: 100%; }
+.tag {
+  position: absolute; top: 10px; left: 10px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 3px; background: var(--fg); color: var(--bg);
+}
+.tag.sale { background: var(--sale); color: #fff; }
+.info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.meta { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.info h3 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.desc { font-size: 14px; color: var(--muted); }
+.buy { margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.price { display: flex; flex-direction: column; line-height: 1.15; }
+.price strong { font-family: var(--font-mono); font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.price s { font-family: var(--font-mono); font-size: 12px; color: var(--sale); font-variant-numeric: tabular-nums; }
+.add { min-height: 40px; padding: 0 16px; font-size: 14px; border: 0; }
+.empty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
+
+/* Información */
+.alt { background: var(--surface); border-block: 1px solid var(--line); }
+.perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px; }
+.perk { min-width: 0; }
+.perk .k { font-family: var(--font-mono); font-size: 28px; font-weight: 500; color: var(--accent); }
+.perk h3 { font-size: 18px; margin-top: 6px; }
+.perk p { margin-top: 6px; color: var(--muted); font-size: 15px; }
+
+.two { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+.two h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; }
+.two .sub { margin-top: 12px; color: var(--muted); max-width: 44ch; }
+.steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 18px; }
+.steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.steps .n { font-family: var(--font-mono); font-size: 14px; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--fg); border-radius: 50%; }
+.steps b { display: block; font-weight: 600; }
+.steps span { color: var(--muted); font-size: 15px; }
+
+details { border-top: 1px solid var(--line); padding: 16px 0; }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; font-family: var(--font-display); font-weight: 700; font-size: 19px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-family: var(--font-mono); color: var(--accent); }
+details[open] summary::after { content: "\2212"; }
+details p { margin-top: 10px; color: var(--muted); max-width: 62ch; }
+
+.pro { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: center; justify-content: space-between; }
+.pro h2 { font-size: clamp(26px, 3.6vw, 36px); font-weight: 800; max-width: 22ch; }
+.pro p { color: var(--muted); margin-top: 10px; max-width: 54ch; }
+.mailbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mailbox code { font-family: var(--font-mono); font-size: 15px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); user-select: all; overflow-wrap: anywhere; }
+
+footer { padding-block: 32px 40px; font-size: 14px; color: var(--muted); }
+footer .in { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ---- La Pelu Olga ---- */
+.hero-s { padding-block: 48px 8px; }
+.hero-s-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 40px; align-items: center; }
+.hero-s h1 { font-size: clamp(38px, 6.2vw, 72px); font-weight: 800; letter-spacing: -0.035em; }
+.hero-s .lead { margin-top: 20px; max-width: 50ch; font-size: 18px; color: var(--muted); }
+.contact-chips { display: flex; flex-wrap: wrap; gap: 14px 32px; margin-top: 30px; font-size: 16px; }
+.contact-chips b { display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.contact-chips span { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .hero-s-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+
+.nextcard { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 24px; min-width: 0; }
+.nextcard .lbl { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.nextcard .when { font-family: var(--font-display); font-size: clamp(40px, 6vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.nextcard .day { margin-top: 6px; color: var(--muted); }
+.nextcard .svc-name { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.nextcard .btn { margin-top: 18px; border: 0; }
+
+.sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; }
+.sec-head h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; }
+.sec-head p { color: var(--muted); max-width: 46ch; }
+
+.svc-list { margin-top: 24px; border-top: 1px solid var(--line); }
+.svc { display: grid; grid-template-columns: minmax(0, 1fr) 84px 92px auto; gap: 6px 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.svc h3 { font-size: 19px; font-weight: 700; }
+.svc p { color: var(--muted); font-size: 14px; }
+.svc .dur, .svc .pr { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.svc .dur { color: var(--muted); }
+.svc .pr { font-size: 17px; text-align: right; }
+.svc .btn { min-height: 40px; padding: 0 16px; font-size: 14px; border: 0; }
+@media (max-width: 680px) {
+  .svc { grid-template-columns: minmax(0, 1fr) auto; }
+  .svc .pr { grid-column: 2; grid-row: 1; }
+  .svc .dur { grid-column: 1; }
+  .svc .btn { grid-column: 1 / -1; }
+}
+.note-line { margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+.book { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr); gap: 32px; margin-top: 24px; align-items: start; }
+@media (max-width: 900px) { .book { grid-template-columns: minmax(0, 1fr); } }
+.step { padding-block: 22px; border-top: 1px solid var(--line); min-width: 0; }
+.step:first-child { border-top: 0; padding-top: 0; }
+.step h3 { font-size: 19px; display: flex; gap: 10px; align-items: baseline; }
+.step h3 span { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.opt { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); text-align: left; font-size: 14px; line-height: 1.25; }
+.opt small { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+.opt:hover:not([disabled]) { border-color: var(--fg); }
+.opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.opt[disabled] { opacity: 0.42; cursor: not-allowed; }
+.opt.day { width: 68px; text-align: center; padding: 8px 4px; }
+.opt.day b { display: block; font-family: var(--font-mono); font-size: 19px; font-weight: 500; }
+.opt.day small { text-transform: uppercase; }
+.part { margin-top: 16px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; margin-top: 8px; }
+.time { min-height: 42px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--font-mono); font-size: 14px; }
+.time:hover:not([disabled]) { border-color: var(--fg); }
+.time[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.time[disabled] { opacity: 0.42; text-decoration: line-through; cursor: not-allowed; }
+.times-empty { margin-top: 12px; color: var(--muted); font-size: 15px; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.form .full { grid-column: 1 / -1; }
+@media (max-width: 560px) { .form { grid-template-columns: minmax(0, 1fr); } }
+.field textarea { padding: 10px 12px; min-height: 78px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; font-size: 15px; resize: vertical; }
+.field input { width: 100%; }
+.summary { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; position: sticky; top: calc(76px + env(safe-area-inset-top, 0px)); min-width: 0; }
+@media (max-width: 900px) { .summary { position: static; } }
+.summary h3 { font-size: 20px; }
+.summary dl { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; font-size: 15px; }
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.summary .tot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-weight: 600; }
+.summary .tot span:last-child { font-family: var(--font-mono); }
+.summary .btn { width: 100%; margin-top: 16px; border: 0; }
+.summary .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+.msg.err { color: var(--sale); }
+.mode { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.done { margin-top: 16px; padding: 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.done h4 { margin: 0; font-family: var(--font-display); font-size: 22px; }
+.done p { margin-top: 8px; color: var(--muted); }
+.done pre { margin: 12px 0 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.done .btn { margin-top: 12px; }
+
+.contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px; margin-top: 24px; }
+.contact-grid h3 { font-size: 18px; margin-bottom: 10px; }
+.contact-grid p { overflow-wrap: anywhere; }
+.hours { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 20px; margin: 0; font-size: 15px; }
+.hours dt { text-transform: capitalize; }
+.hours dd { margin: 0; font-family: var(--font-mono); font-size: 14px; color: var(--muted); }
+.hours .today { color: var(--accent); font-weight: 600; }
+.hours dd.today { font-weight: 500; }
+.contact-grid .btn { margin-top: 12px; }
+
+.dayview { margin-top: 24px; padding: 18px 0 12px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.dv-inner { padding-right: 16px; }
+.cal-day.has { position: relative; font-weight: 700; }
+.cal-day.has::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
+.cal-day[aria-pressed="true"].has::after { background: var(--accent-fg); }
+.ag-hint { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.dv-grid { position: relative; margin-left: 60px; }
+.dv-row { position: relative; height: 24px; border-top: 1px dotted var(--line); }
+.dv-row.hf { border-top-style: dashed; }
+.dv-row.hr { border-top-style: solid; }
+.dv-row.closed { background: repeating-linear-gradient(135deg, transparent 0 7px, var(--line) 7px 8px); }
+.dv-label { position: sticky; left: 4px; display: block; margin-left: -54px; height: 0; overflow: visible; transform: translateY(-8px); z-index: 3; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 3px var(--surface); width: 46px; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.dv-row:not(.hr) .dv-label { opacity: 0.6; }
+.dv-end { position: relative; height: 0; border-top: 1px solid var(--line); }
+.dv-appt { position: absolute; left: 6px; right: 6px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 5px 8px; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--tile); overflow: hidden; }
+.dv-appt .who { min-width: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-appt .who small { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.dv-appt button { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12px; }
+.dv-now { position: absolute; left: -6px; right: 0; height: 2px; background: var(--sale); pointer-events: none; z-index: 2; }
+.dv-now::before { content: ""; position: absolute; left: -2px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--sale); }
+.today-line { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.agenda-empty { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.cal { margin-top: 12px; max-width: 380px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-head b { font-family: var(--font-display); font-size: 18px; }
+.cal-nav { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 20px; line-height: 1; }
+.cal-nav[disabled] { opacity: 0.35; cursor: not-allowed; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-dow { text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-block: 4px; }
+.cal-day { aspect-ratio: 1 / 1; min-height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--font-mono); font-size: 15px; font-variant-numeric: tabular-nums; }
+.cal-day:hover:not([disabled]) { border-color: var(--fg); }
+.cal-day.off { background: transparent; border-color: transparent; color: var(--muted); opacity: 0.5; cursor: not-allowed; }
+.cal-day.past { text-decoration: line-through; opacity: 0.35; }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.today.off { opacity: 0.85; }
+.cal-day[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.opts .part { flex-basis: 100%; margin-top: 10px; }
+.svc-list .part { margin: 22px 0 6px; }
+.dv-lanes { display: flex; margin-left: 60px; margin-bottom: 8px; }
+.dv-lanes span { flex: 1 1 0; min-width: 0; padding-inline: 4px; text-align: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 2px solid var(--line); padding-bottom: 4px; }
+.dv-lanes span.est { border-bottom-color: var(--accent); }
+.dv-appt.narrow { flex-direction: column; gap: 4px; padding: 4px 5px; }
+.dv-appt.narrow .who { font-size: 12px; }
+.dv-appt.narrow .who small { font-size: 10px; }
+.dv-appt.narrow .dot { display: none; }
+.dv-appt.narrow .who b { display: block; }
+.dv-appt.narrow button { position: absolute; top: 3px; right: 3px; min-height: 30px; min-width: 30px; padding: 0 4px; font-size: 14px; }
+.dv-appt.narrow .who { overflow-wrap: break-word; line-height: 1.2; }
+.dv-appt.narrow .who b { padding-right: 30px; }
+.dv-appt.est { border-left-color: var(--fg); }
+.adm { margin-top: 20px; display: grid; gap: 16px; max-width: 520px; }
+.adm-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.adm-row b { display: block; font-size: 16px; }
+.adm-row small { color: var(--muted); font-size: 13px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 20px; line-height: 1; }
+.stepper button[disabled] { opacity: 0.35; cursor: not-allowed; }
+.stepper output { min-width: 28px; text-align: center; font-family: var(--font-mono); font-size: 22px; font-variant-numeric: tabular-nums; }
+.adm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.adm h3 { font-size: 18px; font-weight: 700; }
+.cit-day { margin-top: 14px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.cit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 14px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.cit-row .who { min-width: 0; flex: 1 1 200px; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.cit-row .who small { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.cit-row .btn { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.cit-row.ask { border-color: var(--sale); }
+.cit-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cit-ask b { font-size: 14px; }
+.cancel-bar { margin-top: 16px; padding: 16px; border: 2px solid var(--sale); border-radius: 8px; background: var(--surface); }
+.cancel-bar[hidden] { display: none; }
+.dv-appt.sel { outline: 2px solid var(--sale); }
+.cancel-bar h3 { font-size: 20px; font-weight: 800; }
+.cancel-bar p { margin-top: 8px; color: var(--muted); font-size: 15px; }
+.cancel-bar .modal-who { color: var(--fg); font-weight: 600; }
+.modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+.modal-actions .btn { flex: 1; }
+.btn.danger { background: var(--sale); border-color: var(--sale); color: #fff; }
+
+/* ---- Capa visual: només aspecte, cap canvi de funcionament ---- */
+:root { --shadow: 0 1px 2px rgba(60, 20, 35, 0.06), 0 10px 28px -10px rgba(60, 20, 35, 0.18); --shadow-lg: 0 2px 4px rgba(60, 20, 35, 0.06), 0 22px 48px -18px rgba(120, 20, 60, 0.35); --grad: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #ff6f9c)); --r: 14px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -10px rgba(0, 0, 0, 0.6); --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.4), 0 22px 48px -18px rgba(0, 0, 0, 0.75); } }
+:root[data-theme="dark"] { --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -10px rgba(0, 0, 0, 0.6); --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.4), 0 22px 48px -18px rgba(0, 0, 0, 0.75); }
+
+.top { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand::before { content: ""; width: 14px; height: 14px; border-radius: 50% 50% 50% 4px; background: var(--grad); transform: rotate(-12deg); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 50%, transparent); }
+.nav a { padding: 8px 12px; border-radius: 999px; }
+.nav a:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--fg); }
+
+.hero-s { position: relative; padding-block: 56px 8px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.hero-s h1 { background: linear-gradient(180deg, var(--fg) 40%, color-mix(in srgb, var(--fg) 68%, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.comb { margin-top: 56px; opacity: 0.3; }
+
+.btn { border-radius: 12px; background: var(--grad); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 65%, transparent); transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--accent) 70%, transparent); filter: none; }
+.btn:active { transform: translateY(0); }
+.btn.ghost { background: transparent; box-shadow: none; border-color: var(--line); color: var(--fg); }
+.btn.ghost:hover { background: var(--surface); border-color: var(--fg); box-shadow: var(--shadow); }
+.btn.danger { background: var(--sale); box-shadow: none; }
+.btn[disabled] { box-shadow: none; transform: none; }
+
+.nextcard { position: relative; border-radius: 22px; padding: 28px; border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); box-shadow: var(--shadow-lg); overflow: hidden; }
+.nextcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--grad); }
+.nextcard::after { content: ""; position: absolute; right: -60px; bottom: -70px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 20%, transparent), transparent); pointer-events: none; }
+.nextcard > * { position: relative; z-index: 1; }
+.nextcard .when { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.contact-chips > div { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--line); }
+
+.sec-head h2::before { content: ""; display: block; width: 40px; height: 4px; margin-bottom: 14px; border-radius: 4px; background: var(--grad); }
+.part { display: flex; align-items: center; gap: 10px; color: var(--accent); }
+.part::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.svc-list { border-top: 0; display: grid; gap: 10px; }
+.svc-list .part { margin: 18px 0 2px; }
+.svc { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 1px 2px rgba(60, 20, 35, 0.04); transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+.svc:hover { box-shadow: var(--shadow); transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.svc .pr { color: var(--accent); font-weight: 500; }
+.svc .dur { padding: 3px 9px; border-radius: 999px; background: var(--tile); font-size: 12px; justify-self: start; }
+
+.alt { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.step h3 span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--grad); color: var(--accent-fg); font-size: 12px; font-weight: 500; align-self: center; }
+.opt, .time, .cal-day, .cal-nav, .stepper button { border-radius: 12px; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease, transform .15s ease; }
+.opt:hover:not([disabled]), .time:hover:not([disabled]), .cal-day:hover:not([disabled]) { box-shadow: var(--shadow); transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.opt[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.time[aria-pressed="true"], .cal-day[aria-pressed="true"] { background: var(--grad); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); transform: none; }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.today[aria-pressed="true"] { box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+.cal-head b { font-size: 20px; }
+.cal { padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+.field input, .field textarea { border-radius: 12px; transition: border-color .15s ease, box-shadow .15s ease; }
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.summary { border-radius: 20px; box-shadow: var(--shadow-lg); border-color: color-mix(in srgb, var(--accent) 18%, var(--line)); }
+.summary .tot span:last-child { font-size: 20px; color: var(--accent); }
+.done { border-radius: var(--r); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+
+.dayview { border-radius: 18px; box-shadow: var(--shadow); }
+.dv-appt { border-radius: 10px; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-left-width: 4px; box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.dv-appt.est { background: color-mix(in srgb, var(--fg) 8%, var(--surface)); }
+.dv-lanes span { font-weight: 500; }
+
+.adm-row, .cit-row, .cancel-bar { border-radius: var(--r); box-shadow: 0 1px 2px rgba(60, 20, 35, 0.04); }
+.stepper output { color: var(--accent); }
+.dv-grid { z-index: 0; }
+
+footer { margin-top: 24px; padding-block: 28px 44px; text-align: center; border-top: 1px solid var(--line); }
+footer .in { justify-content: center; }
+
+[hidden] { display: none !important; }
+#gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--bg); background-image: radial-gradient(700px 500px at 80% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); }
+.gate-card { width: min(380px, 100%); display: grid; gap: 14px; padding: 28px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-lg); }
+.gate-card h2 { font-size: 30px; font-weight: 800; }
+.gate-card p { color: var(--muted); }
+.gate-card .msg { margin-top: 0; }
+.gate-form { display: grid; gap: 14px; }
+.team-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.team-row .who { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.team-row .who small { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.team-row .btn { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.team-row .acts { display: flex; gap: 8px; }
+.team-row.pending { border-color: var(--accent); }
+</style>
+
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t" hidden>
+  <div class="gate-card">
+    <h2 id="gate-t">La Pelu Olga</h2>
+    <form id="gate-form" class="gate-form">
+      <p id="gate-lead">Agenda del personal. Entra amb el teu usuari i contrasenya.</p>
+      <div class="field"><label for="gate-email">Usuari</label><input id="gate-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+      <div class="field"><label for="gate-pass">Contrasenya</label><input id="gate-pass" type="password" autocomplete="current-password"></div>
+      <p class="msg" id="gate-msg" role="status" aria-live="polite"></p>
+      <button type="submit" class="btn" id="gate-go" style="width:100%">Entrar</button>
+      <button type="button" class="link-btn" id="gate-toggle">Encara no tinc accés: demanar-lo</button>
+    </form>
+    <div id="gate-wait" hidden>
+      <p id="gate-wait-t"></p>
+      <button type="button" class="btn ghost" id="gate-out" style="width:100%;margin-top:14px">Tancar sessió</button>
+    </div>
+  </div>
+</div>
+
+<header class="top">
+  <div class="in">
+    <a class="brand" href="#inicio">La Pelu Olga</a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#servicios">Serveis</a>
+      <a href="#reservar">Reservar</a>
+      <a href="#agenda" id="nav-agenda" hidden>Agenda</a>
+    </nav>
+  </div>
+</header>
+
+<main id="inicio">
+  <section class="hero-s">
+    <div class="in">
+      <div class="hero-s-grid">
+        <div>
+          <p class="eyebrow">Perruqueria i estètica</p>
+          <h1>Tria la teva hora i vine a seure.</h1>
+          <p class="lead">Tall, color i cura del cabell. Mira les hores lliures i reserva en un minut.</p>
+          <div class="cta-row">
+            <a class="btn" href="#reservar">Reservar cita</a>
+          </div>
+          <div class="contact-chips">
+            <div><b>Telèfon</b><span data-phone></span></div>
+            <div><b>On som</b><span data-address></span></div>
+          </div>
+        </div>
+        <div class="nextcard" aria-live="polite">
+          <p class="lbl">Propera hora lliure</p>
+          <p class="when" id="next-when">--:--</p>
+          <p class="day" id="next-day">Cercant hores…</p>
+          <button type="button" class="btn" id="next-btn" hidden>Reservar aquesta hora</button>
+        </div>
+      </div>
+      <div class="comb" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="band" id="servicios">
+    <div class="in">
+      <div class="sec-head">
+        <h2>Serveis</h2>
+        <p>Preus orientatius. El temps és el que reservem a l'agenda.</p>
+      </div>
+      <div class="svc-list" id="svc-list"></div>
+    </div>
+  </section>
+
+  <section class="band alt" id="reservar">
+    <div class="in">
+      <div class="sec-head">
+        <h2>Reserva la teva cita</h2>
+        <p>Tria servei, dia i hora. Només surten les hores en què hi cap el servei complet.</p>
+      </div>
+      <p class="mode" id="mode-note"></p>
+      <div class="book">
+        <div>
+          <div class="step">
+            <h3><span>1</span> Servei</h3>
+            <div class="opts" id="svc-pick" role="group" aria-label="Servei"></div>
+          </div>
+          <div class="step">
+            <h3><span>2</span> Dia</h3>
+            <p class="today-line" id="today-line"></p>
+            <div class="cal" id="day-pick" role="group" aria-label="Dia"></div>
+            <p class="note-line">Pots triar qualsevol dia a partir d'avui. Els dies passats i els tancats estan bloquejats.</p>
+          </div>
+          <div class="step">
+            <h3><span>3</span> Hora</h3>
+            <div id="time-pick"></div>
+            <p class="note-line">Les hores ratllades ja estan ocupades.</p>
+          </div>
+          <form class="step" id="b-form" novalidate>
+            <h3><span>4</span> Les teves dades</h3>
+            <div class="form">
+              <div class="field full"><label for="b-name">Nom</label><input id="b-name" name="name" autocomplete="name" placeholder="El teu nom"></div>
+              <div class="field full"><label for="b-notes">Notes (opcional)</label><textarea id="b-notes" name="notes" placeholder="Per exemple, llargada actual o to que busques"></textarea></div>
+            </div>
+            <p class="msg" id="b-msg" role="status" aria-live="polite"></p>
+            <div id="b-done"></div>
+          </form>
+        </div>
+        <aside class="summary" aria-label="Resum de la teva cita">
+          <h3>La teva cita</h3>
+          <dl>
+            <dt>Servei</dt><dd id="s-svc">-</dd>
+            <dt>Dia</dt><dd id="s-day">-</dd>
+            <dt>Hora</dt><dd id="s-time">-</dd>
+            <dt>Durada</dt><dd id="s-dur">-</dd>
+          </dl>
+          <div class="tot"><span>Preu orientatiu</span><span id="s-price">-</span></div>
+          <button type="submit" form="b-form" class="btn" id="b-submit" disabled>Confirmar cita</button>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="agenda" hidden>
+    <div class="in">
+      <div class="sec-head">
+        <h2>Agenda</h2>
+        <p id="agenda-date"></p>
+      </div>
+      <div class="cal" id="ag-days" role="group" aria-label="Dia de l'agenda"></div>
+      <p class="ag-hint" id="ag-hint" hidden>Llisca cap a la dreta o l'esquerra per veure totes les columnes.</p>
+      <div class="dayview" id="dv-scroll"><div class="dv-inner" id="dv-inner"><div class="dv-lanes" id="dv-lanes" hidden></div><div class="dv-grid" id="dayview"></div></div></div>
+      <p class="agenda-empty" id="agenda-empty" hidden>Aquest dia encara no hi ha cites. Apareixeran aquí tan bon punt es reservin.</p>
+    </div>
+  </section>
+
+  <section class="band alt" id="admin" hidden>
+    <div class="in">
+      <div class="sec-head">
+        <h2>Administració</h2>
+        <p>Només per a l'encarregada. Entra per canviar quants treballadors hi ha a cada part.</p>
+      </div>
+      <form class="form" id="adm-login" style="max-width:520px">
+        <div class="field"><label for="adm-user">Usuari</label><input id="adm-user" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div class="field"><label for="adm-pass">Contrasenya</label><input id="adm-pass" type="password" autocomplete="current-password"></div>
+        <div class="full"><button type="submit" class="btn">Continuar</button></div>
+      </form>
+      <p class="msg" id="adm-msg" role="status" aria-live="polite"></p>
+      <div class="adm" id="adm-panel" hidden>
+        <h3>Treballadors</h3>
+        <div class="adm-row"><div><b>Perruqueria</b><small>Cites de perruqueria alhora</small></div><div class="stepper" data-cat="pelu"><button type="button" data-d="-1" aria-label="Un perruquer menys">−</button><output id="n-pelu">1</output><button type="button" data-d="1" aria-label="Un perruquer més">+</button></div></div>
+        <div class="adm-row"><div><b>Estètica</b><small>Cites d'estètica alhora</small></div><div class="stepper" data-cat="est"><button type="button" data-d="-1" aria-label="Una esteticista menys">−</button><output id="n-est">1</output><button type="button" data-d="1" aria-label="Una esteticista més">+</button></div></div>
+        <p class="note-line" id="adm-sum"></p>
+        <p class="note-line">La perruqueria fa sempre perruqueria i l'estètica fa sempre estètica. Si no hi ha cap perruquer lliure, una esteticista lliure pot fer els serveis de rentat i pentinat.</p>
+        <div class="adm-actions"><button type="button" class="btn" id="adm-save">Desar</button><button type="button" class="btn ghost" id="adm-out">Tancar sessió</button></div>
+        <h3 style="margin-top:12px">Canviar usuari i contrasenya</h3>
+        <div class="form" style="margin-top:0">
+          <div class="field"><label for="adm-nuser">Usuari nou</label><input id="adm-nuser" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+          <div class="field"><label for="adm-npass">Contrasenya nova</label><input id="adm-npass" type="password" autocomplete="new-password"></div>
+          <div class="full"><button type="button" class="btn ghost" id="adm-cred">Canviar</button></div>
+        </div>
+      </div>
+      <div class="adm" id="cit-panel" hidden>
+        <h3>Cites</h3>
+        <p class="note-line" style="margin-top:0">Aquí pots suprimir cites. Si en suprimeixes una, aquella hora torna a quedar lliure per reservar.</p>
+        <div id="cit-list"></div>
+        <div class="adm-actions"><button type="button" class="btn ghost" id="cit-out">Tancar sessió</button></div>
+        <h3 style="margin-top:12px">Canviar usuari i contrasenya</h3>
+        <div class="form" style="margin-top:0">
+          <div class="field"><label for="cit-nuser">Usuari nou</label><input id="cit-nuser" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+          <div class="field"><label for="cit-npass">Contrasenya nova</label><input id="cit-npass" type="password" autocomplete="new-password"></div>
+          <div class="full"><button type="button" class="btn ghost" id="cit-cred">Canviar</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="team" hidden>
+    <div class="in">
+      <div class="sec-head">
+        <h2>Accessos</h2>
+        <p>Qui ha demanat entrar. Aprova o retira l'accés quan vulguis.</p>
+      </div>
+      <div class="adm" id="team-list"></div>
+    </div>
+  </section>
+
+</main>
+<footer>
+  <div class="in">
+    <span>La Pelu Olga · Perruqueria i estètica</span>
+  </div>
+</footer>
+
+<script>
+/* Capa de dades: Firebase (config.js). Cada persona demana accés amb el seu correu i la propietària l'aprova o el retira. */
+(function () {
+  var cfg = window.PELU_CONFIG || {};
+  var $g = function (id) { return document.getElementById(id); };
+  var gate = $g("gate"), resolveDb, rejectDb;
+  var dbReady = new Promise(function (res, rej) { resolveDb = res; rejectDb = rej; });
+  window.claude = { use: function (n) { return n === "db" ? dbReady : (n === "user" ? Promise.resolve({ canEdit: function () { return true; }, isOwner: function () { return false; } }) : Promise.resolve(null)); } };
+  if (!window.firebase || !cfg.apiKey || /POSA_/.test(cfg.apiKey)) {
+    rejectDb(new Error("config"));
+    document.addEventListener("DOMContentLoaded", function () { var m = $g("mode-note"); if (m) m.textContent = "Falta configurar la base de dades (mira el fitxer LLEGEIX-ME)."; });
+    return;
+  }
+  firebase.initializeApp(cfg);
+  var auth = firebase.auth(), fs = firebase.firestore();
+  var mode = "signin", dbDone = false, unsubMe = null, unsubTeam = null, me = null;
+  var DOM = "@lapeluolga.app";
+  function toEmail(name) { return String(name || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "") + DOM; }
+  function shown(email) { return String(email || "").replace(DOM, ""); }
+  function isOwner(u) { return !!u && !!cfg.ownerUser && (u.email || "").toLowerCase() === toEmail(cfg.ownerUser); }
+  function showForm() {
+    $g("gate-form").hidden = false; $g("gate-wait").hidden = true; gate.hidden = false;
+    $g("gate-lead").textContent = mode === "signin" ? "Agenda del personal. Entra amb el teu usuari i contrasenya." : "Demana accés triant un usuari i una contrasenya. Quan l'encarregada t'ho aprovi, podràs entrar.";
+    $g("gate-go").textContent = mode === "signin" ? "Entrar" : "Demanar accés";
+    $g("gate-toggle").textContent = mode === "signin" ? "Encara no tinc accés: demanar-lo" : "Ja tinc accés: entrar";
+    $g("gate-pass").autocomplete = mode === "signin" ? "current-password" : "new-password";
+  }
+  function showWait(t) { $g("gate-form").hidden = true; $g("gate-wait").hidden = false; $g("gate-wait-t").textContent = t; gate.hidden = false; }
+  $g("gate-toggle").addEventListener("click", function () { mode = mode === "signin" ? "signup" : "signin"; $g("gate-msg").textContent = ""; showForm(); });
+  $g("gate-out").addEventListener("click", function () { auth.signOut(); });
+  var ERR = { "auth/invalid-email": "Aquest usuari no és vàlid (només lletres, números, punt i guió).", "auth/email-already-in-use": "Aquest usuari ja existeix. Prova d'entrar o tria'n un altre.", "auth/weak-password": "La contrasenya ha de tenir 6 caràcters o més.", "auth/invalid-credential": "Usuari o contrasenya incorrectes.", "auth/wrong-password": "Usuari o contrasenya incorrectes.", "auth/user-not-found": "Usuari o contrasenya incorrectes.", "auth/too-many-requests": "Massa intents. Prova-ho d'aquí una estona." };
+  $g("gate-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msg = $g("gate-msg"), em = $g("gate-email").value.trim(), pw = $g("gate-pass").value;
+    msg.className = "msg";
+    var un = toEmail(em).replace(DOM, "");
+    if (un.length < 3 || !pw) { msg.textContent = "Escriu l'usuari (3 caràcters o més) i la contrasenya."; msg.className = "msg err"; return; }
+    em = toEmail(em);
+    msg.textContent = "Un moment…";
+    var p = mode === "signin" ? auth.signInWithEmailAndPassword(em, pw) : auth.createUserWithEmailAndPassword(em, pw);
+    p.then(function () { msg.textContent = ""; }, function (er) { msg.textContent = ERR[er && er.code] || "No s'ha pogut. Torna-ho a provar."; msg.className = "msg err"; });
+  });
+  function enter(u) {
+    if (dbDone) return;
+    dbDone = true; gate.hidden = true; resolveDb(fs);
+    if (isOwner(u)) startTeam();
+  }
+  function stopAll() { if (unsubMe) { unsubMe(); unsubMe = null; } if (unsubTeam) { unsubTeam(); unsubTeam = null; } $g("team").hidden = true; }
+  auth.onAuthStateChanged(function (u) {
+    me = u; stopAll();
+    if (!u) { if (dbDone) { location.reload(); return; } showForm(); return; }
+    if (isOwner(u)) { enter(u); return; }
+    var ref = fs.doc("users/" + u.uid), created = false;
+    unsubMe = ref.onSnapshot(function (snap) {
+      if (!snap.exists) {
+        if (!created) { created = true; ref.set({ email: u.email, status: "pending", createdAt: new Date().toISOString() }).catch(function () {}); }
+        showWait("Hem enviat la teva petició. Quan l'encarregada l'aprovi, podràs entrar. Torna a obrir aquesta pàgina més tard."); return;
+      }
+      var st = (snap.data() || {}).status;
+      if (st === "approved") { if (dbDone) return; enter(u); }
+      else if (dbDone) { location.reload(); }
+      else if (st === "revoked") showWait("L'encarregada no t'ha donat accés.");
+      else showWait("Estàs esperant que l'encarregada aprovi la teva petició. Torna a obrir aquesta pàgina més tard.");
+    }, function () { showWait("No s'ha pogut comprovar l'accés. Torna-ho a provar."); });
+  });
+  function startTeam() {
+    $g("team").hidden = false;
+    unsubTeam = fs.collection("users").onSnapshot(function (snap) {
+      var rows = snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }).filter(function (o) { return (o.email || "").toLowerCase() !== toEmail(cfg.ownerUser); });
+      var order = { pending: 0, approved: 1, revoked: 2 };
+      rows.sort(function (a, b) { return (order[a.status] - order[b.status]) || ((a.email || "") > (b.email || "") ? 1 : -1); });
+      var lab = { pending: "Esperant aprovació", approved: "Té accés", revoked: "Sense accés" };
+      var h = rows.map(function (o) {
+        var acts = o.status === "approved" ? '<button type="button" class="btn ghost" data-st="revoked" data-id="' + o.id + '">Retira l\'accés</button>'
+          : (o.status === "pending" ? '<button type="button" class="btn" data-st="approved" data-id="' + o.id + '">Aprova</button><button type="button" class="btn ghost" data-st="revoked" data-id="' + o.id + '">Rebutja</button>'
+          : '<button type="button" class="btn ghost" data-st="approved" data-id="' + o.id + '">Torna a donar accés</button>');
+        return '<div class="team-row ' + (o.status || "") + '"><div class="who"><b>' + shown(o.email).replace(/[^a-z0-9._-]/gi, "") + "</b><small>" + (lab[o.status] || "") + '</small></div><div class="acts">' + acts + "</div></div>";
+      }).join("");
+      $g("team-list").innerHTML = h || '<p class="note-line">Ningú ha demanat accés encara.</p>';
+      window.__teamRows = rows;
+    }, function () {});
+  }
+  $g("team-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-st]");
+    if (!b) return;
+    var o = (window.__teamRows || []).filter(function (x) { return x.id === b.dataset.id; })[0];
+    if (!o) return;
+    b.disabled = true;
+    fs.doc("users/" + o.id).set({ email: o.email, status: b.dataset.st, createdAt: o.createdAt || new Date().toISOString() });
+  });
+})();
+</script>
+<script>
+(function () {
+  function eur(n) { return n.toLocaleString("ca-ES", { style: "currency", currency: "EUR" }); }
+
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function hm(m) { return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
+  function hhmm(m) { return pad(Math.floor(m / 60)) + pad(m % 60); }
+  function dkey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseKey(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  var DAYS = ["diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"];
+  var DAYS3 = ["dg", "dl", "dt", "dc", "dj", "dv", "ds"];
+  var MONTHS = ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"];
+  function longDay(d) { var mo = MONTHS[d.getMonth()]; return DAYS[d.getDay()] + " " + d.getDate() + (/^[aeiou]/.test(mo) ? " d'" : " de ") + mo; }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  /* ---------- Datos del salón (se cambian aquí) ---------- */
+  var SALON = { phone: "972 77 10 03", address: "Riells 43, local 2, 17130 L'Escala" };
+  var STEP = 10;
+  var DAY = [[540, 1140]];
+  var WEEK = { 0: [], 1: [], 2: [], 3: [], 4: DAY, 5: DAY, 6: DAY };
+  var SERVICES = [
+    { id: "p1", cat: "pelu", name: "Tall bebè", desc: "", min: 20, price: 9.5 },
+    { id: "p2", cat: "pelu", name: "Tall nen (menys de 10 anys)", desc: "", min: 20, price: 13 },
+    { id: "p3", cat: "pelu", name: "Tall + assecat nena", desc: "", min: 30, price: 20 },
+    { id: "p4", cat: "pelu", name: "Tall dona", desc: "", min: 20, price: 17 },
+    { id: "p5", cat: "pelu", name: "Tall màquina", desc: "", min: 15, price: 13 },
+    { id: "p6", cat: "pelu", name: "Tall home", desc: "", min: 20, price: 16.5 },
+    { id: "p7", cat: "pelu", name: "½ tall", desc: "", min: 15, price: 9.5 },
+    { id: "p8", cat: "pelu", name: "Tint curt", desc: "", min: 10, price: 18.5 },
+    { id: "p9", cat: "pelu", name: "Tint mitjà", desc: "", min: 15, price: 20.5 },
+    { id: "p10", cat: "pelu", name: "Tint llarg", desc: "", min: 15, price: 22.5 },
+    { id: "p11", cat: "pelu", name: "Tint súper llarg", desc: "", min: 15, price: 26.5 },
+    { id: "p12", cat: "pelu", name: "Metxes part superior", desc: "", min: 15, price: 20.5 },
+    { id: "p13", cat: "pelu", name: "Metxes curt", desc: "", min: 20, price: 26.5 },
+    { id: "p14", cat: "pelu", name: "Metxes mitjà", desc: "", min: 30, price: 32.5 },
+    { id: "p15", cat: "pelu", name: "Metxes llarg", desc: "", min: 40, price: 40.5 },
+    { id: "p16", cat: "pelu", name: "Metxes súper llarg", desc: "", min: 45, price: 46.5 },
+    { id: "p17", cat: "pelu", name: "Secat natural curt", desc: "", min: 10, price: 10.5 },
+    { id: "p18", cat: "pelu", name: "Secat natural mitjà", desc: "", min: 15, price: 12.5 },
+    { id: "p19", cat: "pelu", name: "Secat natural llarg", desc: "", min: 15, price: 14.5 },
+    { id: "p20", cat: "pelu", name: "Rulos", desc: "", min: 15, price: 17.5 },
+    { id: "p21", cat: "pelu", name: "Difusor", desc: "", min: 20, price: 16 },
+    { id: "p22", cat: "pelu", name: "Secat curt", desc: "", min: 20, price: 17.5 },
+    { id: "p23", cat: "pelu", name: "Secat mitjà", desc: "", min: 30, price: 20 },
+    { id: "p24", cat: "pelu", name: "Secat llarg", desc: "", min: 40, price: 23 },
+    { id: "p25", cat: "pelu", name: "Secat súper llarg", desc: "", min: 45, price: 25 },
+    { id: "p26", cat: "pelu", name: "Estirat de queratina mitjà", desc: "", min: 180, price: 150 },
+    { id: "p27", cat: "pelu", name: "Estirat de queratina llarg", desc: "", min: 240, price: 180 },
+    { id: "p28", cat: "pelu", name: "Estirat de queratina súper llarg", desc: "", min: 240, price: 190 },
+    { id: "p29", cat: "pelu", name: "Permanent curt", desc: "", min: 30, price: 52 },
+    { id: "p30", cat: "pelu", name: "Permanent mitjà", desc: "", min: 40, price: 62 },
+    { id: "p31", cat: "pelu", name: "Permanent llarg", desc: "", min: 50, price: 72 },
+    { id: "p32", cat: "pelu", name: "½ permanent", desc: "", min: 20, price: 41 },
+    { id: "p33", cat: "pelu", name: "Recollit", desc: "", min: 60, price: 37 },
+    { id: "p34", cat: "pelu", name: "Tractament d'hidratació", desc: "", min: 20, price: 20 },
+    { id: "e1", cat: "est", name: "½ mans", desc: "", min: 15, price: 9 },
+    { id: "e2", cat: "est", name: "Mans normals", desc: "", min: 30, price: 14 },
+    { id: "e3", cat: "est", name: "Mans semipermanent", desc: "", min: 60, price: 21.5 },
+    { id: "e4", cat: "est", name: "Peus normals", desc: "", min: 60, price: 24 },
+    { id: "e5", cat: "est", name: "Peus semipermanent", desc: "", min: 60, price: 27 },
+    { id: "e6", cat: "est", name: "Celles", desc: "", min: 10, price: 5.5 },
+    { id: "e7", cat: "est", name: "Bigoti", desc: "", min: 10, price: 5 },
+    { id: "e8", cat: "est", name: "Ingles", desc: "", min: 15, price: 14 },
+    { id: "e9", cat: "est", name: "½ cama", desc: "", min: 20, price: 15 },
+    { id: "e10", cat: "est", name: "Cames senceres", desc: "", min: 30, price: 23.5 },
+    { id: "e11", cat: "est", name: "Pubis", desc: "", min: 30, price: 17.5 },
+    { id: "e12", cat: "est", name: "Maquillatge", desc: "", min: 30, price: 15 },
+    { id: "e13", cat: "est", name: "Neteja", desc: "", min: 90, price: 39.5 },
+    { id: "e14", cat: "est", name: "Depilació braç", desc: "", min: 30, price: 14.5 }
+  ];
+  function svcById(id) { for (var i = 0; i < SERVICES.length; i++) if (SERVICES[i].id === id) return SERVICES[i]; return SERVICES[0]; }
+  function blocksOf(svc) { return Math.ceil(svc.min / STEP); }
+
+  /* Teléfono y dirección */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-phone]"), function (el) { el.textContent = SALON.phone; });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-address]"), function (el) { el.textContent = SALON.address; });
+
+  /* ---------- Reserva ---------- */
+  var taken = {}, occ = {}, db = null, reservas = [];
+  var CFG = { pelu: 1, est: 1, adminUser: null, adminHash: null, citUser: null, citHash: null };
+  var CATS = { pelu: "Perruqueria", est: "Estètica" };
+  function laneNames() {
+    var out = [], i;
+    for (i = 1; i <= CFG.pelu; i++) out.push("p" + i);
+    for (i = 1; i <= CFG.est; i++) out.push("e" + i);
+    return out;
+  }
+  function laneLabel(l) { return (l.charAt(0) === "e" ? "Estètica " : "Pelu ") + l.slice(1); }
+  function candLanes(svc) {
+    var out = [], i;
+    if (svc.cat === "est") { for (i = 1; i <= CFG.est; i++) out.push("e" + i); return out; }
+    for (i = 1; i <= CFG.pelu; i++) out.push("p" + i);
+    if (svc.help) for (i = 1; i <= CFG.est; i++) out.push("e" + i);
+    return out;
+  }
+  function visibleServices() { return SERVICES.filter(function (s) { return candLanes(s).length > 0; }); }
+  function defSvc() { var v = visibleServices(); return (v[0] || SERVICES[0]).id; }
+  function rebuildOcc() {
+    occ = {};
+    Object.keys(taken).forEach(function (id) { occ[/_\d{4}$/.test(id) ? id + "_p1" : id] = true; });
+    reservas.forEach(function (r) { var ln = r.lane || "p1"; for (var m = r.start; m < r.end; m += STEP) occ[r.date + "_" + hhmm(m) + "_" + ln] = true; });
+  }
+  function laneFree(k, ln, s, len) {
+    for (var m = s; m < s + len; m += STEP) if (occ[k + "_" + hhmm(m) + "_" + ln]) return false;
+    return true;
+  }
+  var B = { svc: SERVICES[0].id, date: null, start: null };
+
+  function slotsFor(d, svc) {
+    var out = [], blocks = WEEK[d.getDay()] || [], now = new Date();
+    var isToday = dkey(d) === dkey(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    var len = blocksOf(svc) * STEP, k = dkey(d), lanes = candLanes(svc);
+    blocks.forEach(function (b) {
+      for (var s = b[0]; s <= b[1]; s += STEP) {
+        if (isToday && s < nowMin + 60) continue;
+        var free = lanes.some(function (ln) { return laneFree(k, ln, s, len); });
+        out.push({ start: s, free: free });
+      }
+    });
+    return out;
+  }
+  function freeCount(d, svc) { return slotsFor(d, svc).filter(function (s) { return s.free; }).length; }
+  function nextDays(n) {
+    var out = [], base = new Date();
+    for (var i = 0; i < n; i++) { var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i); out.push(d); }
+    return out;
+  }
+  function firstFreeDay(svc) {
+    var ds = nextDays(366);
+    for (var i = 0; i < ds.length; i++) if (freeCount(ds[i], svc) > 0) return ds[i];
+    return null;
+  }
+
+  function renderServices() {
+    var vis = visibleServices(), hl = "", hp = "";
+    ["pelu", "est"].forEach(function (c) {
+      var arr = vis.filter(function (x) { return x.cat === c; });
+      if (!arr.length) return;
+      hl += '<p class="part">' + CATS[c] + "</p>";
+      hp += '<p class="part">' + CATS[c] + "</p>";
+      arr.forEach(function (x) {
+        hl += '<div class="svc"><div><h3>' + esc(x.name) + "</h3><p>" + esc(x.desc) + '</p></div><span class="dur">' + x.min + ' min</span><span class="pr">' + eur(x.price) + '</span><button type="button" class="btn" data-pick="' + x.id + '">Reservar</button></div>';
+        hp += '<button type="button" class="opt" data-svc="' + x.id + '" aria-pressed="false">' + esc(x.name) + "<small>" + x.min + " min · " + eur(x.price) + "</small></button>";
+      });
+    });
+    $("#svc-list").innerHTML = hl;
+    $("#svc-pick").innerHTML = hp;
+  }
+  $("#svc-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pick]");
+    if (!b) return;
+    B.svc = b.dataset.pick; B.start = null; ensureDate(); renderBooking();
+    $("#reservar").scrollIntoView({ block: "start" });
+  });
+  $("#svc-pick").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-svc]");
+    if (!b) return;
+    B.svc = b.dataset.svc; B.start = null; ensureDate(); renderBooking();
+  });
+  $("#day-pick").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-date]");
+    if (!b || b.disabled) return;
+    B.date = parseKey(b.dataset.date); B.start = null; renderBooking();
+  });
+  $("#time-pick").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-start]");
+    if (!b || b.disabled) return;
+    B.start = +b.dataset.start; renderBooking();
+  });
+
+  function ensureDate() {
+    var svc = svcById(B.svc);
+    if (!B.date || freeCount(B.date, svc) === 0) { var f = firstFreeDay(svc); if (f) B.date = f; else if (!B.date) B.date = new Date(); }
+  }
+
+  var calView = null, agView = null;
+  function monthHtml(view, selKey, info) {
+    var now = new Date(), todayKey = dkey(now);
+    var first = new Date(view.y, view.m, 1);
+    var lead = (first.getDay() + 6) % 7;
+    var total = new Date(view.y, view.m + 1, 0).getDate();
+    var canPrev = view.y * 12 + view.m > now.getFullYear() * 12 + now.getMonth();
+    var h = '<div class="cal-head"><button type="button" class="cal-nav" data-nav="-1" aria-label="Mes anterior"' + (canPrev ? "" : " disabled") + '>‹</button><b>' + cap(MONTHS[view.m]) + " " + view.y + '</b><button type="button" class="cal-nav" data-nav="1" aria-label="Mes següent">›</button></div>';
+    h += '<div class="cal-grid">';
+    ["dl", "dt", "dc", "dj", "dv", "ds", "dg"].forEach(function (w) { h += '<span class="cal-dow">' + w + "</span>"; });
+    for (var i = 0; i < lead; i++) h += "<span></span>";
+    for (var n = 1; n <= total; n++) {
+      var d = new Date(view.y, view.m, n), k = dkey(d), x = info(d, k);
+      var why = x.on ? "" : (k < todayKey ? ", dia passat" : (x.open ? ", sense hores" : ", tancat"));
+      h += '<button type="button" class="cal-day' + (k === todayKey ? " today" : "") + (k < todayKey ? " past" : "") + (x.on ? "" : " off") + (x.has ? " has" : "") + '" data-date="' + k + '" aria-pressed="' + (selKey === k) + '"' + (x.on ? "" : " disabled") + ' aria-label="' + longDay(d) + (k === todayKey ? ", avui" : "") + (x.has ? ", " + x.has + (x.has === 1 ? " cita" : " cites") : "") + why + '">' + n + "</button>";
+    }
+    return h + "</div>";
+  }
+  function stepView(v, delta) { var t = new Date(v.y, v.m + delta, 1); return { y: t.getFullYear(), m: t.getMonth() }; }
+  function curView(v, fallbackDate) { var now = new Date(); return v || (fallbackDate ? { y: fallbackDate.getFullYear(), m: fallbackDate.getMonth() } : { y: now.getFullYear(), m: now.getMonth() }); }
+  function renderCalendar(svc) {
+    var todayKey = dkey(new Date());
+    $("#day-pick").innerHTML = monthHtml(curView(calView), B.date ? dkey(B.date) : "", function (d, k) {
+      var open = (WEEK[d.getDay()] || []).length > 0;
+      return { open: open, on: k >= todayKey && open && freeCount(d, svc) > 0 };
+    });
+  }
+  $("#day-pick").addEventListener("click", function (e) {
+    var nb = e.target.closest("[data-nav]");
+    if (!nb || nb.disabled) return;
+    calView = stepView(curView(calView), +nb.dataset.nav);
+    renderBooking();
+  });
+  function renderAgCal() {
+    var todayKey = dkey(new Date()), cnt = {};
+    reservas.forEach(function (x) { cnt[x.date] = (cnt[x.date] || 0) + 1; });
+    $("#ag-days").innerHTML = monthHtml(curView(agView, AG.date ? parseKey(AG.date) : null), AG.date || "", function (d, k) {
+      var open = isOpenDay(d), has = cnt[k] || 0;
+      return { open: open, has: has, on: k >= todayKey && (open || has > 0) };
+    });
+  }
+  $("#ag-days").addEventListener("click", function (e) {
+    var nb = e.target.closest("[data-nav]");
+    if (nb) { if (nb.disabled) return; agView = stepView(curView(agView, AG.date ? parseKey(AG.date) : null), +nb.dataset.nav); renderAgCal(); return; }
+    var b = e.target.closest("[data-date]");
+    if (!b || b.disabled) return;
+    AG.date = b.dataset.date; agView = null; renderAgenda();
+  });
+
+  function renderBooking() {
+    if (candLanes(svcById(B.svc)).length === 0) { B.svc = defSvc(); B.start = null; }
+    var svc = svcById(B.svc);
+    ensureDate();
+    $("#today-line").textContent = "Avui és " + longDay(new Date()) + ".";
+    var sv = document.querySelectorAll("#svc-pick .opt");
+    for (var i = 0; i < sv.length; i++) sv[i].setAttribute("aria-pressed", String(sv[i].dataset.svc === B.svc));
+
+    renderCalendar(svc);
+
+    var slots = slotsFor(B.date, svc);
+    if (B.start !== null) {
+      var still = slots.some(function (s) { return s.start === B.start && s.free; });
+      if (!still) B.start = null;
+    }
+    if (!slots.length) {
+      $("#time-pick").innerHTML = '<p class="times-empty">Aquell dia no hi ha hores per a aquest servei. Prova amb un altre dia.</p>';
+    } else {
+      var morn = slots.filter(function (s) { return s.start < 840; }), aft = slots.filter(function (s) { return s.start >= 840; });
+      var grp = function (label, arr) {
+        if (!arr.length) return "";
+        return '<p class="part">' + label + '</p><div class="times">' + arr.map(function (s) {
+          return '<button type="button" class="time" data-start="' + s.start + '" aria-pressed="' + (B.start === s.start) + '"' + (s.free ? "" : " disabled") + ' aria-label="' + hm(s.start) + (s.free ? "" : ", ocupat") + '">' + hm(s.start) + "</button>";
+        }).join("") + "</div>";
+      };
+      $("#time-pick").innerHTML = grp("Matí", morn) + grp("Tarda", aft);
+    }
+
+    $("#s-svc").textContent = svc.name;
+    $("#s-day").textContent = B.date ? longDay(B.date) : "-";
+    $("#s-time").textContent = B.start !== null ? hm(B.start) + "–" + hm(B.start + blocksOf(svc) * STEP) : "Tria una hora";
+    $("#s-dur").textContent = svc.min + " min";
+    $("#s-price").textContent = eur(svc.price);
+    $("#b-submit").disabled = B.start === null;
+    renderNext();
+  }
+
+  function renderNext() {
+    var svc = svcById(defSvc()), f = firstFreeDay(svc);
+    var w = $("#next-when"), dd = $("#next-day"), nb = $("#next-btn");
+    if (!f) { w.textContent = "--:--"; dd.textContent = "No hi ha hores lliures properament."; nb.hidden = true; return; }
+    var first = slotsFor(f, svc).filter(function (s) { return s.free; })[0];
+    w.textContent = hm(first.start);
+    var today = dkey(new Date()) === dkey(f);
+    dd.textContent = cap((today ? "avui, " : "") + longDay(f));
+    nb.hidden = false; nb.dataset.date = dkey(f); nb.dataset.start = first.start;
+  }
+  $("#next-btn").addEventListener("click", function (e) {
+    var b = e.currentTarget;
+    B.svc = defSvc(); B.date = parseKey(b.dataset.date); B.start = +b.dataset.start; calView = { y: B.date.getFullYear(), m: B.date.getMonth() };
+    renderBooking();
+    $("#reservar").scrollIntoView({ block: "start" });
+  });
+
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function summaryText(rec) {
+    return "Cita a La Pelu Olga\n" + rec.serviceName + "\n" + longDay(parseKey(rec.date)) + ", " + hm(rec.start) + "–" + hm(rec.end) + "\n" + rec.name + (rec.notes ? "\nNotes: " + rec.notes : "");
+  }
+
+  async function confirmBooking(rec) {
+    if (!db) return { ok: false, reason: "nodb" };
+    var id = newId(), lanes = candLanes(svcById(rec.service)), len = rec.end - rec.start, all = [], i, j, s, lane = null;
+    async function release(list) {
+      for (var q = 0; q < list.length; q++) {
+        try { var t = await list[q].get(); if (t.exists && t.data().booking === id) await list[q].delete(); } catch (_) {}
+      }
+    }
+    try {
+      for (j = 0; j < lanes.length && !lane; j++) {
+        var ln = lanes[j], claimed = [];
+        if (!laneFree(rec.date, ln, rec.start, len)) continue;
+        try {
+          for (i = 0; i < len / STEP; i++) {
+            var ref = db.doc("ocupado/" + rec.date + "_" + hhmm(rec.start + i * STEP) + "_" + ln);
+            s = await ref.get();
+            if (s.exists) throw { code: "taken" };
+            await ref.set({ date: rec.date, minute: rec.start + i * STEP, lane: ln, booking: id });
+            claimed.push(ref);
+          }
+          await new Promise(function (r) { setTimeout(r, 400); });
+          for (i = 0; i < claimed.length; i++) {
+            s = await claimed[i].get();
+            if (!s.exists || s.data().booking !== id) throw { code: "taken" };
+          }
+          lane = ln; all = claimed;
+        } catch (e) {
+          await release(claimed);
+          if (!e || e.code !== "taken") throw e;
+        }
+      }
+      if (!lane) return { ok: false, reason: "taken" };
+      rec.lane = lane;
+      await db.doc("reservas/" + id).set(rec);
+      return { ok: true };
+    } catch (e) {
+      await release(all);
+      var code = e && e.code;
+      return { ok: false, reason: code === "taken" ? "taken" : (code === "invalid_argument" ? "nowrite" : "error") };
+    }
+  }
+
+  var sending = false;
+  $("#b-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (sending || B.start === null) return;
+    var msg = $("#b-msg"), name = $("#b-name").value.trim(), notes = $("#b-notes").value.trim();
+    msg.className = "msg";
+    if (name.length < 2) { msg.textContent = "Escriu el teu nom."; msg.className = "msg err"; $("#b-name").focus(); return; }
+    var svc = svcById(B.svc);
+    var rec = { date: dkey(B.date), start: B.start, end: B.start + blocksOf(svc) * STEP, service: svc.id, serviceName: svc.name, price: svc.price, name: name, notes: notes, sortKey: dkey(B.date) + "_" + hhmm(B.start), createdAt: new Date().toISOString() };
+    sending = true; $("#b-submit").disabled = true; msg.textContent = "Reservant…";
+    var r = await confirmBooking(rec);
+    sending = false;
+    var done = $("#b-done");
+    if (r.ok) {
+      msg.textContent = "";
+      done.innerHTML = '<div class="done"><h4>Cita reservada</h4><p>' + esc(longDay(parseKey(rec.date))) + " a les " + hm(rec.start) + ". Si no pots venir, avisa'ns al " + esc(SALON.phone) + ".</p></div>";
+      B.start = null; renderBooking();
+      AG.date = rec.date; agView = null; renderAgenda();
+      $("#b-submit").disabled = true;
+    } else if (r.reason === "taken") {
+      msg.textContent = "Aquesta hora s'acaba de reservar. Tria'n una altra."; msg.className = "msg err";
+      B.start = null; renderBooking();
+    } else {
+      msg.textContent = "";
+      done.innerHTML = '<div class="done"><h4>No s\'ha desat la cita</h4><p>Des d\'aquesta vista no es poden desar reserves. Truca al ' + esc(SALON.phone) + " i digues-nos aquestes dades:</p><pre id=\"fb-text\">" + esc(summaryText(rec)) + '</pre><button type="button" class="btn ghost" id="fb-copy">Copiar dades</button></div>';
+      $("#b-submit").disabled = false;
+    }
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("#fb-copy");
+    if (!b) return;
+    var el = $("#fb-text");
+    function sel() { var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+    try { navigator.clipboard.writeText(el.textContent).then(function () { b.textContent = "Copiat"; }, function () { sel(); b.textContent = "Seleccionat, copia"; }); }
+    catch (err) { sel(); b.textContent = "Seleccionat, copia"; }
+  });
+
+  /* ---------- Agenda ---------- */
+  var AG = { date: null };
+  var DAY_FROM = 540, DAY_TO = 1140, ROW = 24;
+  function isOpenDay(d) { return (WEEK[d.getDay()] || []).length > 0; }
+  function agendaDays() {
+    var base = nextDays(22), seen = {}, out = [], todayKey = dkey(base[0]);
+    base.forEach(function (d, i) { if (i === 0 || isOpenDay(d)) { seen[dkey(d)] = true; out.push(d); } });
+    reservas.forEach(function (r) { if (r.date >= todayKey && !seen[r.date]) { seen[r.date] = true; out.push(parseKey(r.date)); } });
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+  function renderAgenda() {
+    var now = new Date(), todayKey = dkey(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    var days = agendaDays(), keys = days.map(dkey);
+    if (!AG.date || AG.date < todayKey) {
+      var pick = days.filter(function (d) { var kk = dkey(d); return isOpenDay(d) || reservas.some(function (r) { return r.date === kk; }); })[0] || days[0];
+      AG.date = dkey(pick);
+    }
+    var dayDate = parseKey(AG.date);
+    var list = reservas.filter(function (r) { return r.date === AG.date; });
+    list.sort(function (a, b) { return a.start - b.start; });
+    var from = DAY_FROM, to = DAY_TO;
+    list.forEach(function (r) {
+      if (r.start < from) from = Math.floor(r.start / STEP) * STEP;
+      if (r.end > to) to = Math.ceil(r.end / STEP) * STEP;
+    });
+    var blocks = WEEK[dayDate.getDay()] || [];
+    var rows = "", m;
+    for (m = from; m < to; m += STEP) {
+      var open = false;
+      for (var k = 0; k < blocks.length; k++) if (m >= blocks[k][0] && m + STEP <= blocks[k][1]) open = true;
+      rows += '<div class="dv-row' + (open ? "" : " closed") + (m % 60 === 0 ? " hr" : (m % 30 === 0 ? " hf" : "")) + '"><span class="dv-label">' + hm(m) + "</span></div>";
+    }
+    rows += '<div class="dv-end"><span class="dv-label">' + hm(to) + "</span></div>";
+    var lanes = laneNames();
+    list.forEach(function (r) { var l = r.lane || "p1"; if (lanes.indexOf(l) === -1) lanes.push(l); });
+    var L = Math.max(lanes.length, 1);
+    var lh = $("#dv-lanes");
+    lh.hidden = L < 2;
+    $("#dv-inner").style.minWidth = L < 2 ? "" : (60 + 16 + L * 132) + "px";
+    $("#ag-hint").hidden = L < 3;
+    lh.innerHTML = lanes.map(function (l) { return '<span class="' + (l.charAt(0) === "e" ? "est" : "") + '" title="' + laneLabel(l) + '">' + laneLabel(l) + "</span>"; }).join("");
+    list.forEach(function (r) {
+      var top = (r.start - from) / STEP * ROW, h = (r.end - r.start) / STEP * ROW - 2;
+      var li = Math.max(lanes.indexOf(r.lane || "p1"), 0);
+      var pos = L < 2 ? "left:6px;right:6px;" : "left:calc(" + (li * 100 / L) + "% + 3px);width:calc(" + (100 / L) + "% - 6px);right:auto;";
+      rows += '<div class="dv-appt' + (L > 1 ? " narrow" : "") + ((r.lane || "p1").charAt(0) === "e" ? " est" : "") + '" style="' + pos + "top:" + (top + 1) + "px;height:" + h + 'px"><div class="who"><b>' + esc(r.name) + '</b><span class="dot"> · </span>' + esc(r.serviceName) +
+        "<small>" + hm(r.start) + "–" + hm(r.end) + (r.notes ? " · " + esc(r.notes) : "") + '</small></div></div>';
+    });
+    if (AG.date === todayKey && nowMin >= from && nowMin <= to) rows += '<div class="dv-now" style="top:' + ((nowMin - from) / STEP * ROW) + 'px"></div>';
+    $("#dayview").innerHTML = rows;
+    renderAgCal();
+    $("#agenda-date").textContent = (AG.date === todayKey ? "Avui · " : "") + cap(longDay(dayDate)) + " · " + (!blocks.length && !list.length ? "tancat" : list.length + (list.length === 1 ? " cita" : " cites"));
+    $("#agenda-empty").hidden = list.length > 0;
+  }
+  /* ---------- Administració ---------- */
+  var adminOK = false, citOK = false, draft = { pelu: 1, est: 1 }, citAsk = null;
+  async function sha(t) {
+    var h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pelu-olga|" + t));
+    return Array.prototype.map.call(new Uint8Array(h), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+  }
+  function plural(n, a, b) { return n + " " + (n === 1 ? a : b); }
+  function renderAdmin() {
+    $("#adm-login").hidden = adminOK || citOK;
+    $("#adm-panel").hidden = !adminOK;
+    $("#cit-panel").hidden = !citOK;
+    $("#n-pelu").textContent = draft.pelu; $("#n-est").textContent = draft.est;
+    Array.prototype.forEach.call(document.querySelectorAll(".stepper"), function (st) {
+      var v = draft[st.dataset.cat];
+      st.querySelector('[data-d="-1"]').disabled = v <= 0;
+      st.querySelector('[data-d="1"]').disabled = v >= 10;
+    });
+    $("#adm-sum").textContent = "Es poden fer " + plural(draft.pelu, "cita de perruqueria", "cites de perruqueria") + " i " + plural(draft.est, "cita d'estètica", "cites d'estètica") + " alhora.";
+    renderCites();
+  }
+  function renderCites() {
+    var box = $("#cit-list");
+    if (!citOK) { box.innerHTML = ""; return; }
+    var todayKey = dkey(new Date());
+    var list = reservas.filter(function (x) { return x.date >= todayKey; }).sort(function (a, b) { return a.sortKey > b.sortKey ? 1 : -1; });
+    if (!list.length) { box.innerHTML = '<p class="note-line">No hi ha cap cita.</p>'; return; }
+    var h = "", last = "";
+    list.forEach(function (x) {
+      if (x.date !== last) { last = x.date; h += '<p class="cit-day">' + esc(cap(longDay(parseKey(x.date)))) + "</p>"; }
+      var ask = citAsk === x.id;
+      h += '<div class="cit-row' + (ask ? " ask" : "") + '"><div class="who"><b>' + esc(x.name) + "</b> · " + esc(x.serviceName) + "<small>" + hm(x.start) + "–" + hm(x.end) + " · " + esc(laneLabel(x.lane || "p1")) + (x.notes ? " · " + esc(x.notes) : "") + "</small></div>";
+      h += ask
+        ? '<div class="cit-ask"><b>Segur?</b><button type="button" class="btn danger" data-yes="' + esc(x.id) + '">Sí</button><button type="button" class="btn ghost" data-no="1">No</button></div>'
+        : '<button type="button" class="btn ghost" data-del="' + esc(x.id) + '">Suprimeix</button>';
+      h += "</div>";
+    });
+    box.innerHTML = h;
+  }
+  $("#adm-login").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var m = $("#adm-msg"), u = $("#adm-user").value.trim().toLowerCase(), p = $("#adm-pass").value;
+    m.className = "msg";
+    var ph; try { ph = await sha(p); } catch (_) { m.textContent = "Aquest navegador no permet entrar."; m.className = "msg err"; return; }
+    var wU = (CFG.adminUser || "admin").toLowerCase(), wH = CFG.adminHash || await sha("admin");
+    var cU = (CFG.citUser || "admin1").toLowerCase(), cH = CFG.citHash || await sha("admin1");
+    if (u === wU && ph === wH) {
+      adminOK = true; citOK = false; draft.pelu = CFG.pelu; draft.est = CFG.est; m.textContent = "";
+    } else if (u === cU && ph === cH) {
+      citOK = true; adminOK = false; citAsk = null; m.textContent = "";
+    } else { m.textContent = "Usuari o contrasenya incorrectes."; m.className = "msg err"; return; }
+    $("#adm-pass").value = ""; renderAdmin();
+  });
+  $("#adm-panel").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-d]");
+    if (!b || b.disabled) return;
+    var c = b.closest(".stepper").dataset.cat;
+    draft[c] = Math.max(0, Math.min(10, draft[c] + (+b.dataset.d)));
+    renderAdmin();
+  });
+  async function saveCfg(patch, okMsg) {
+    var m = $("#adm-msg"); m.className = "msg";
+    if (!db) return;
+    var o = { pelu: CFG.pelu, est: CFG.est };
+    ["adminUser", "adminHash", "citUser", "citHash"].forEach(function (k) { if (CFG[k]) o[k] = CFG[k]; });
+    for (var k in patch) o[k] = patch[k];
+    try { await db.doc("config/salon").set(o); m.textContent = okMsg; }
+    catch (err) { m.textContent = "No s'ha pogut desar. Cal tenir permís d'edició."; m.className = "msg err"; }
+  }
+  $("#adm-save").addEventListener("click", function () { saveCfg({ pelu: draft.pelu, est: draft.est }, "Desat."); });
+  function logout() { adminOK = false; citOK = false; citAsk = null; draft.pelu = CFG.pelu; draft.est = CFG.est; $("#adm-msg").textContent = ""; renderAdmin(); }
+  $("#adm-out").addEventListener("click", logout);
+  $("#cit-out").addEventListener("click", logout);
+  async function changeCred(uSel, pSel, uKey, hKey) {
+    var u = $(uSel).value.trim(), p = $(pSel).value;
+    if (u.length < 3 || p.length < 4) { var m = $("#adm-msg"); m.textContent = "L'usuari ha de tenir 3 lletres o més i la contrasenya 4 o més."; m.className = "msg err"; return; }
+    var patch = {}; patch[uKey] = u; patch[hKey] = await sha(p);
+    await saveCfg(patch, "Usuari i contrasenya canviats.");
+    $(uSel).value = ""; $(pSel).value = "";
+  }
+  $("#adm-cred").addEventListener("click", function () { changeCred("#adm-nuser", "#adm-npass", "adminUser", "adminHash"); });
+  $("#cit-cred").addEventListener("click", function () { changeCred("#cit-nuser", "#cit-npass", "citUser", "citHash"); });
+  $("#cit-list").addEventListener("click", async function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.del) { citAsk = b.dataset.del; renderCites(); return; }
+    if (b.dataset.no) { citAsk = null; renderCites(); return; }
+    if (!b.dataset.yes) return;
+    var id = b.dataset.yes, x = reservas.filter(function (q) { return q.id === id; })[0];
+    citAsk = null;
+    if (!x || !db) { renderCites(); return; }
+    b.disabled = true;
+    try {
+      for (var mm = x.start; mm < x.end; mm += STEP) {
+        try { await db.doc("ocupado/" + x.date + "_" + hhmm(mm) + "_" + (x.lane || "p1")).delete(); } catch (_) {}
+        if (!x.lane) { try { await db.doc("ocupado/" + x.date + "_" + hhmm(mm)).delete(); } catch (_) {} }
+      }
+      await db.doc("reservas/" + id).delete();
+      $("#adm-msg").textContent = "Cita suprimida."; $("#adm-msg").className = "msg";
+    } catch (err) { $("#adm-msg").textContent = "No s'ha pogut suprimir. Cal tenir permís d'edició."; $("#adm-msg").className = "msg err"; renderCites(); }
+  });
+
+  /* ---------- Arranque ---------- */
+  renderServices();
+  ensureDate();
+  renderBooking();
+  var lastDay = dkey(new Date());
+  function refreshDay() {
+    var k = dkey(new Date());
+    if (k === lastDay) return;
+    lastDay = k; B.date = null; B.start = null; AG.date = null; calView = null; agView = null;
+    renderBooking(); renderAgenda();
+  }
+  setInterval(refreshDay, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshDay(); });
+  window.addEventListener("focus", refreshDay);
+  window.addEventListener("pageshow", refreshDay);
+  $("#mode-note").textContent = "Comprovant les hores ocupades…";
+
+  var C = window.claude;
+  var settle = function () {
+    $("#mode-note").textContent = db
+      ? "Les hores ocupades s'actualitzen a l'instant."
+      : "Aquestes hores són orientatives: des d'aquesta vista no es poden desar reserves, així que confirma-ho per telèfon.";
+  };
+  if (C && C.use) {
+    Promise.all([
+      C.use("db").catch(function () { return null; }),
+      C.use("user").catch(function () { return null; })
+    ]).then(function (r) {
+      db = r[0];
+      var u = r[1];
+      settle();
+      if (!db) return;
+      db.collection("ocupado").onSnapshot(function (snap) {
+        taken = {};
+        snap.docs.forEach(function (d) { taken[d.id] = true; });
+        rebuildOcc(); renderBooking();
+      }, function () {});
+      $("#agenda").hidden = false;
+      $("#nav-agenda").hidden = false;
+      setInterval(renderAgenda, 60000);
+      db.collection("reservas").orderBy("sortKey").onSnapshot(function (snap) {
+        reservas = snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; });
+        rebuildOcc();
+        renderAgenda(); renderBooking(); renderCites();
+      }, function () {});
+      $("#admin").hidden = false;
+      db.collection("config").onSnapshot(function (snap) {
+        snap.docs.forEach(function (d) {
+          if (d.id !== "salon") return;
+          var o = d.data() || {};
+          if (typeof o.pelu === "number") CFG.pelu = o.pelu;
+          if (typeof o.est === "number") CFG.est = o.est;
+          CFG.adminUser = o.adminUser || null; CFG.adminHash = o.adminHash || null; CFG.citUser = o.citUser || null; CFG.citHash = o.citHash || null;
+        });
+        if (!adminOK) { draft.pelu = CFG.pelu; draft.est = CFG.est; }
+        renderServices(); renderBooking(); renderAgenda(); renderAdmin(); renderCites();
+      }, function () {});
+    });
+  } else {
+    settle();
+  }
+})();
+</script>
+
+
+</body>
+</html>
